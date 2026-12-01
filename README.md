@@ -5,6 +5,7 @@ Built and operated end to end by **Tamrat Damtew**, an integration engineer turn
 
 **Live:** https://ai.yetamrat.com · **Try the agent:** https://ai.yetamrat.com/demo ·
 **Interactive guide (beginner to advanced):** https://tamrat2020.github.io/portfolio-agent-showcase/
+· **Presentation (click-through, animated):** https://tamrat2020.github.io/portfolio-agent-showcase/presentation.html
 
 > This is a **showcase**: a guided overview, the API contract, and six representative source files.
 > The complete source (about 100 files and 290+ tests) is in a private repository and is
