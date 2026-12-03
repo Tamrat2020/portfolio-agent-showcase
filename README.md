@@ -8,7 +8,7 @@ Built and operated end to end by **Tamrat Damtew**, an integration engineer turn
 · **Presentation (click-through, animated):** https://tamrat2020.github.io/portfolio-agent-showcase/presentation.html
 
 > This is a **showcase**: a guided overview, the API contract, and six representative source files.
-> The complete source (about 100 files and 290+ tests) is in a private repository and is
+> The complete source (about 100 files and 300+ tests) is in a private repository and is
 > **available on request**: tamratn001@gmail.com.
 
 ## What it does

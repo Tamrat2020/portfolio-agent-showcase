@@ -478,7 +478,7 @@ td code { white-space: nowrap; font-size: 13px; }
       <tr><td><strong>Database design</strong></td><td>SQLite WAL + foreign keys; separate Create/Update/Read schemas; atomic single-statement updates</td><td><code>app/db.py → make_engine</code>, <code>app/models.py</code><br><code>app/agent/usage.py → record</code></td></tr>
       <tr><td><strong>Deployment &amp; CI</strong></td><td>Multi-stage Docker, Compose, Caddy HTTPS; CI runs lint, format, tests, Docker smoke test</td><td><code>Dockerfile</code>, <code>compose.yaml</code>, <code>Caddyfile</code><br><code>.github/workflows/ci.yml</code></td></tr>
       <tr><td><strong>Configuration &amp; secrets</strong></td><td>Typed settings from environment; secrets as <code>SecretStr</code>; <code>.env</code> never committed</td><td><code>app/config.py → Settings</code>, <code>.gitignore</code></td></tr>
-      <tr><td><strong>Testing</strong></td><td>290+ tests with a scripted fake model (no AI cost); opt-in live evals; mutation checks; retrieval eval set</td><td><code>tests/</code>, <code>tests/live/</code>, <code>app/rag/eval.py</code></td></tr>
+      <tr><td><strong>Testing</strong></td><td>300+ tests with a scripted fake model (no AI cost); opt-in live evals; mutation checks; retrieval eval set</td><td><code>tests/</code>, <code>tests/live/</code>, <code>app/rag/eval.py</code></td></tr>
     </tbody>
   </table>
   <aside class="notes">Every row here is real code you can show. If asked "how do you know the spec is current?", the answer is a failing test.</aside>
