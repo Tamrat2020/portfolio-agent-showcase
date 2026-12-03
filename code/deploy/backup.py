@@ -29,6 +29,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 DATABASES = ("jobs.db", "agent.db")
+# Viewing snapshots also carry the vector index (public knowledge only). The
+# nightly backup skips it: the app rebuilds it from knowledge/.
+VIEW_DATABASES = ("chroma/chroma.sqlite3",)
 FILES = ("gmail_token.json",)
 
 
@@ -46,17 +49,16 @@ def snapshot(source: Path, target: Path) -> None:
         src.close()
 
 
-def run(data_dir: Path, out_dir: Path, keep_days: int) -> Path:
-    out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    archive = out_dir / f"portfolio-agent-{stamp}.tar.gz"
-
+def build_archive(
+    data_dir: Path, archive: Path, *, include_files: bool = True, for_viewing: bool = False
+) -> Path:
+    """Snapshot the databases (and, unless excluded, the other files) into archive."""
     with tempfile.TemporaryDirectory() as tmp:
         staged = Path(tmp)
-        for name in DATABASES:
+        for name in DATABASES + (VIEW_DATABASES if for_viewing else ()):
             if (data_dir / name).is_file():
-                snapshot(data_dir / name, staged / name)
-        for name in FILES:
+                snapshot(data_dir / name, staged / Path(name).name)
+        for name in FILES if include_files else ():
             if (data_dir / name).is_file():
                 shutil.copy2(data_dir / name, staged / name)
         if not any(staged.iterdir()):
@@ -68,6 +70,13 @@ def run(data_dir: Path, out_dir: Path, keep_days: int) -> Path:
                 tar.add(item, arcname=item.name)
         partial.chmod(0o600)
         partial.rename(archive)  # only complete archives get the real name
+    return archive
+
+
+def run(data_dir: Path, out_dir: Path, keep_days: int) -> Path:
+    out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    archive = build_archive(data_dir, out_dir / f"portfolio-agent-{stamp}.tar.gz")
 
     # Retention: keep the newest `keep_days` archives (one per night).
     archives = sorted(out_dir.glob("portfolio-agent-*.tar.gz"))
@@ -81,7 +90,22 @@ def main() -> int:
     parser.add_argument("--data-dir", type=Path, default=Path("/opt/portfolio-agent/data"))
     parser.add_argument("--out-dir", type=Path, default=Path("/var/backups/portfolio-agent"))
     parser.add_argument("--keep", type=int, default=14, help="archives to keep")
+    parser.add_argument(
+        "--snapshot-to",
+        type=Path,
+        help="write a one-off snapshot of the databases + vector index ONLY (no Gmail token) "
+        "to this "
+        "path; nightly archives and retention are untouched (used by the PC's "
+        "refresh-db-view script)",
+    )
     args = parser.parse_args()
+    if args.snapshot_to:
+        try:
+            build_archive(args.data_dir, args.snapshot_to, include_files=False, for_viewing=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"snapshot FAILED: {exc}", file=sys.stderr)
+            return 1
+        return 0
     try:
         archive = run(args.data_dir, args.out_dir, args.keep)
     except Exception as exc:  # noqa: BLE001 - report any failure to the journal
