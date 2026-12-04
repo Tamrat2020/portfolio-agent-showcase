@@ -199,6 +199,18 @@
             ],
             "title": "Notes"
           },
+          "posting_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting Id"
+          },
           "source": {
             "anyOf": [
               {
@@ -283,6 +295,18 @@
               }
             ],
             "title": "Notes"
+          },
+          "posting_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting Id"
           },
           "source": {
             "anyOf": [
@@ -386,6 +410,18 @@
               }
             ],
             "title": "Notes"
+          },
+          "posting_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting Id"
           },
           "source": {
             "anyOf": [
