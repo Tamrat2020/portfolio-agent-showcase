@@ -979,6 +979,62 @@
         ]
       }
     },
+    "/api/v1/demo/trace": {
+      "get": {
+        "description": "How one of YOUR demo requests ran, step by step, from its real trace.",
+        "operationId": "trace_of_run_api_v1_demo_trace_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Trace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trace Of Run Api V1 Demo Trace Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trace Of Run",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
     "/api/v1/gmail/check": {
       "post": {
         "operationId": "check_now_api_v1_gmail_check_post",

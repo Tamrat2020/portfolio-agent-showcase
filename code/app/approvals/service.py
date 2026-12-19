@@ -29,7 +29,7 @@ from sqlmodel import Session, col
 
 from app.models import Approval, utcnow
 from app.notify.telegram import Button, TelegramClient, TelegramError
-from app.telemetry import suppressed, tracer
+from app.telemetry import request_id_scope, set_attributes, suppressed, tracer
 
 log = structlog.get_logger("app.approvals")
 
@@ -64,17 +64,24 @@ class Approvals:
             expires_at=now + self.ttl,
         )
         await anyio.to_thread.run_sync(self._save, approval)
-        message_id = await self.telegram.send(
+        with tracer.start_as_current_span(
+            "approval.request",
+            attributes={"approval.id": approval.id, "approval.kind": kind, "approval.buttons": 2},
+        ):
+            message_id = await self._send_request(summary, approval)
+        approval.message_id = message_id
+        await anyio.to_thread.run_sync(self._save, approval)
+        log.info("approval_requested", approval_id=approval.id, kind=kind)
+        return approval
+
+    async def _send_request(self, summary: str, approval: Approval) -> int:
+        return await self.telegram.send(
             f"Approval needed\n\n{summary}",
             [
                 Button("✅ Approve", f"{APPROVE}:{approval.id}"),
                 Button("❌ Reject", f"{REJECT}:{approval.id}"),
             ],
         )
-        approval.message_id = message_id
-        await anyio.to_thread.run_sync(self._save, approval)
-        log.info("approval_requested", approval_id=approval.id, kind=kind)
-        return approval
 
     def _save(self, approval: Approval) -> None:
         with Session(self.engine) as s:
@@ -124,6 +131,7 @@ class Approvals:
         callback_id = callback["id"]
         if sender != self.telegram.chat_id:
             log.warning("telegram_ignored", reason="button tap from unknown user", user_id=sender)
+            set_attributes(telegram__sender_allowed=False)
             await self.telegram.answer_callback(callback_id, "Not allowed.")
             return
         action, _, approval_id = (callback.get("data") or "").partition(":")
@@ -132,6 +140,7 @@ class Approvals:
             return
 
         approved = action == APPROVE
+        set_attributes(approval__id=approval_id, approval__decision=action)
         decided = await anyio.to_thread.run_sync(self._decide, approval_id, approved)
         approval = await anyio.to_thread.run_sync(self.get, approval_id)
         if not decided or approval is None:
@@ -141,6 +150,7 @@ class Approvals:
             await self.telegram.answer_callback(callback_id, f"No change: this request is {state}.")
             return
 
+        set_attributes(approval__kind=approval.kind)
         await self.telegram.answer_callback(callback_id, "Approved" if approved else "Rejected")
         log.info("approval_decided", approval_id=approval.id, kind=approval.kind, approved=approved)
         note = await self._run_handler(approval, approved)
@@ -191,7 +201,17 @@ async def poll_forever(approvals: Approvals) -> None:
             try:
                 # A real event (e.g. Tamrat's tap): its own trace, covering the
                 # decision and whatever it triggers (resuming the agent, etc.).
-                with tracer.start_as_current_span("telegram.update"):
+                with (
+                    request_id_scope("telegram"),
+                    tracer.start_as_current_span(
+                        "telegram.update",
+                        attributes={
+                            "telegram.update_type": next(
+                                (k for k in update_ if k != "update_id"), "unknown"
+                            )
+                        },
+                    ),
+                ):
                     await approvals.handle_update(update_)
             except Exception:  # one bad update must not stop the loop
                 log.exception("telegram_update_failed", update_id=update_.get("update_id"))

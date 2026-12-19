@@ -562,6 +562,43 @@ td code { white-space: nowrap; font-size: 13px; }
   <aside class="notes">This answers "where would you optimize?": not the code, the model calls. Options: a faster model for simple turns, prompt caching, or fewer round trips. The trace continues into the MCP process thanks to the W3C traceparent in the request metadata.</aside>
 </section>
 
+<section class="slide" data-level="5" data-title="Trace your own request">
+  <span class="level-chip lv5">Level 5 · expert view</span>
+  <h2>Trace your own request: the live flow panel</h2>
+  <p class="muted small">On <strong>/demo</strong>, every reply has a <strong>Show how this ran</strong> link. This is a real run: "Move Meridian Health to interviewing and add a note", after the visitor approved.</p>
+  <div class="row" style="gap:22px;align-items:flex-start;margin-top:6px">
+    <div class="grow" style="min-width:0">
+      <p class="small" style="margin:0 0 6px"><strong>20 steps · 7 systems · 632 ms</strong> · Request ID <code>b7ebeb4b…</code></p>
+      <p style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px">
+        <span class="tag" style="--c:var(--l-infra)">Caddy</span><span class="tag" style="--c:var(--l-ui)">FastAPI</span><span class="tag" style="--c:var(--l-orch)">LangGraph</span><span class="tag" style="--c:var(--l-know)">Memory</span><span class="tag" style="--c:var(--l-tools)">Agent tool</span><span class="tag" style="--c:var(--l-obs)">SQLite</span><span class="tag" style="--c:var(--l-reason)">Claude API</span>
+      </p>
+      <div class="wf">
+        <div class="wf-row"><div class="wf-name">Caddy: HTTPS proxy</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-infra);left:0;width:100%;opacity:.35"></div></div><div class="wf-ms">—</div></div>
+        <div class="wf-row"><div class="wf-name">&nbsp;POST /demo/decision</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-ui);left:0;width:100%"></div></div><div class="wf-ms">632 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;Memory: load conversation</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-know);left:.3%;width:.4%"></div></div><div class="wf-ms">0.6 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;Review: your approval</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-orch);left:.8%;width:.4%"></div></div><div class="wf-ms">0.2 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;Tool: update_job_status</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-tools);left:1.4%;width:4.3%"></div></div><div class="wf-ms">27 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;&nbsp;&nbsp;SQL UPDATE · sample DB</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-obs);left:3%;width:.4%"></div></div><div class="wf-ms">0.2 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;Tool: add_note</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-tools);left:5.8%;width:3%"></div></div><div class="wf-ms">19 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;Agent step: Claude replies</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-orch);left:7.9%;width:90.7%"></div></div><div class="wf-ms">574 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;&nbsp;&nbsp;Claude API call</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-reason);left:8.4%;width:89.2%"></div></div><div class="wf-ms">564 ms</div></div>
+        <div class="wf-row" data-frag><div class="wf-name">&nbsp;&nbsp;Memory: save progress</div><div class="wf-track"><div class="wf-bar" style="--c:var(--l-know);left:99%;width:.4%"></div></div><div class="wf-ms">0.6 ms</div></div>
+      </div>
+    </div>
+    <div class="card" style="--c:var(--l-tools);width:330px;flex:none" data-frag>
+      <h3>Click a step → what it carried</h3>
+      <p class="small" style="margin:0 0 4px"><strong>Tool: update_job_status</strong> · Agent tool · 27 ms · ok</p>
+      <p class="small muted" style="margin:0 0 6px">Request ID b7ebeb4b… (same on every step)</p>
+      <p class="small" style="margin:0"><strong>Arguments</strong></p>
+      <pre style="margin:2px 0 6px;font-size:13px;white-space:pre-wrap">{"job_id": 3, "status": "interviewing"}</pre>
+      <p class="small" style="margin:0"><strong>Returned</strong></p>
+      <pre style="margin:2px 0 0;font-size:13px;white-space:pre-wrap">{"id": 3, "company": "Meridian Health Systems", "status": "interviewing", …}</pre>
+    </div>
+  </div>
+  <p class="small" style="margin-top:14px" data-frag>Built from the request's <strong>real OpenTelemetry spans</strong>, not an animation. Payloads exist only for the demo's fictional data, stay in memory for the visitor's session, and never reach Jaeger. <strong>Try it: <a href="https://ai.yetamrat.com/demo">ai.yetamrat.com/demo</a></strong></p>
+  <aside class="notes">Like a MuleSoft debugger's message view, but without breakpoints: every step is recorded as it runs and shown afterwards. The panel paid off on day one: it showed that two tool calls in one turn (status + note) collided on the demo's shared in-memory database. That bug was already there; it was fixed with a per-session lock and a regression test. Claude is about 90% of the time; tools and database are milliseconds.</aside>
+</section>
+
 <section class="slide" data-level="5" data-title="Security layers">
   <span class="level-chip lv5">Level 5 · expert view</span>
   <h2>Security in layers (defense in depth)</h2>

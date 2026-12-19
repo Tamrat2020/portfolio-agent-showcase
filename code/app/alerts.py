@@ -38,8 +38,10 @@ from typing import Any
 
 import anyio
 import structlog
+from opentelemetry.trace import SpanKind
 
 from app.config import Settings
+from app.telemetry import tracer
 
 log = structlog.get_logger("app.alerts")
 
@@ -168,7 +170,18 @@ class Alerter:
         msg["To"] = s.alert_email_to
         msg.set_content(body)
         context = ssl.create_default_context()  # verifies the server certificate
-        with smtplib.SMTP(s.alert_smtp_host, s.alert_smtp_port, timeout=15) as smtp:
+        with (
+            tracer.start_as_current_span(
+                "alert.email",
+                kind=SpanKind.CLIENT,
+                attributes={
+                    "server.address": s.alert_smtp_host,
+                    "server.port": s.alert_smtp_port,
+                    "alert.channel": "email (SMTP, STARTTLS)",
+                },
+            ),
+            smtplib.SMTP(s.alert_smtp_host, s.alert_smtp_port, timeout=15) as smtp,
+        ):
             smtp.starttls(context=context)  # never send credentials in clear text
             if s.alert_smtp_user and s.alert_smtp_password:
                 smtp.login(s.alert_smtp_user, s.alert_smtp_password.get_secret_value())
